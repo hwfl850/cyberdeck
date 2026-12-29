@@ -1,6 +1,7 @@
 -- CYBERDECK login orchestrator (compiled to launcher.scpt; CyberDeck.app runs it with /usr/bin/osascript).
--- Borderless dashboard on the left (Chrome tabs behind it, if Chrome is installed), one Terminal window
--- running a tmux grid on the right.
+-- One full-screen deck at desktop level, like a live wallpaper: dashboard on the left, live terminal panes
+-- (btop / matrix / netwatch / console) on the right. Chrome (if installed) opens with your tabs, hidden
+-- until you click it in the Dock.
 --   osascript launcher.scpt [root]      root defaults to ~/.cyberdeck/
 -- Config keys read from <root>/config: voice=on|off, dash=chrome, chrome=off, tabs=url1,url2,...
 use AppleScript version "2.4"
@@ -97,11 +98,10 @@ on run argv
 	set vh to (item 2 of item 2 of visF) as integer
 	set vy to screenH - ((item 2 of item 1 of visF) as integer) - vh -- convert to top-left origin
 
-	set dashW to (vw * 0.48) as integer
-	set leftB to {vx, vy, vx + dashW, vy + vh}
-	set rightB to {vx + dashW, vy, vx + vw, vy + vh}
+	set fullB to {vx, vy, vx + vw, vy + vh}
 
-	-- 4. Clear out windows from a previous boot (only ones CYBERDECK titled itself)
+	-- 4. Clear out a previous boot: the old deck, plus the tmux grid and Terminal windows that versions
+	-- before 1.1 used (only windows CYBERDECK titled itself)
 	do shell script brewPath & "rm -f " & quoted form of (root & "cache/term.wid") & "; tmux -L cyberdeck kill-server >/dev/null 2>&1; pkill -f 'DeckView.app/Contents/MacOS/DeckView' >/dev/null 2>&1; true"
 	if application "Terminal" is running then
 		tell application "Terminal"
@@ -122,81 +122,55 @@ on run argv
 				end try
 			end repeat
 		end tell
-	else
-		-- Terminal reads profiles at launch: make the title bar show only "CYBERDECK"
-		try
-			do shell script "/usr/bin/python3 " & quoted form of (root & "bin/profile_titles.py")
-		end try
 	end if
 
-	-- 5. Chrome with the usual tabs (sits behind the dashboard; one click away)
+	-- 5. Chrome with the usual tabs (hidden at the end so the deck shows; one click away in the Dock)
 	set chromeId to missing value
 	if useChrome then
 		try
-			set chromeId to run script chromeOpen with parameters {leftB, tabURLs, dashInChrome, dashURL}
+			set chromeId to run script chromeOpen with parameters {fullB, tabURLs, dashInChrome, dashURL}
 		end try
 	end if
 
-	-- 6. Dashboard: borderless native window (no tabs / address bar / title bar)
-	if not dashInChrome then
-		set {x1, y1, x2, y2} to leftB
-		do shell script "open -n " & quoted form of (root & "DeckView.app") & " --args " & x1 & " " & y1 & " " & (x2 - x1) & " " & (y2 - y1)
+	-- 6. The deck: one borderless window across the whole screen. It runs its own terminal panes,
+	-- sits at desktop level and is never raised or activated.
+	set {x1, y1, x2, y2} to fullB
+	do shell script "open -n " & quoted form of (root & "DeckView.app") & " --args " & x1 & " " & y1 & " " & (x2 - x1) & " " & (y2 - y1)
+
+	-- 7. The Cyberpunk Terminal profile, once (checked without launching Terminal)
+	set hasProfile to (do shell script "/usr/bin/defaults read com.apple.Terminal 'Window Settings' 2>/dev/null | grep -c '^    Cyberpunk = ' || true") is not "0"
+	if not hasProfile then
+		try
+			set wasRunning to application "Terminal" is running
+			do shell script "open -g " & quoted form of (root & "Cyberpunk.terminal")
+			tell application "Terminal"
+				repeat 40 times
+					if exists settings set "Cyberpunk" then exit repeat
+					delay 0.25
+				end repeat
+				delay 0.5
+				set default settings to settings set "Cyberpunk"
+				set startup settings to settings set "Cyberpunk"
+				-- the import opens one window: close it (or all of Terminal, if we started it)
+				if wasRunning then
+					close window 1 saving no
+				else
+					quit
+				end if
+			end tell
+		end try
 	end if
 
-	-- 7. Terminal: one window running the tmux grid (btop / matrix / netwatch / main console)
-	set wasRunning to application "Terminal" is running
-	tell application "Terminal"
-		if not (exists settings set "Cyberpunk") then
-			set nBefore to count of windows
-			do shell script "open " & quoted form of (root & "Cyberpunk.terminal")
-			repeat 40 times
-				if (count of windows) > nBefore then exit repeat
-				delay 0.25
-			end repeat
-			delay 0.5
-			try
-				close window 1 saving no
-			end try
-		end if
-		try
-			set default settings to settings set "Cyberpunk"
-			set startup settings to settings set "Cyberpunk"
-		end try
-		activate
-		if not wasRunning then delay 1
-		-- size the window first so tmux starts at the final dimensions
-		if (not wasRunning) and ((count of windows) > 0) then
-			set t to selected tab of front window
-		else
-			set t to do script "printf '\\e[?25l'; clear"
-			delay 0.3
-		end if
-		try
-			set current settings of t to settings set "Cyberpunk"
-		end try
-		set custom title of t to "CYBERDECK"
-		set title displays custom title of t to true
-		set title displays shell path of t to false
-		set title displays device name of t to false
-		set title displays window size of t to false
-		set bounds of front window to rightB
-		-- DeckView watches this window: when it is fully covered the animated panes are paused
-		try
-			do shell script "echo " & (id of front window) & " > " & quoted form of (root & "cache/term.wid")
-		end try
-		delay 0.4
-		do script "clear; exec " & quoted form of (root & "bin/deck_tmux.sh") in t
-	end tell
-
-	-- Re-pin Chrome (it can restore a zoomed frame while pages load) and keep it behind the dashboard
+	-- Re-pin Chrome (it can restore a zoomed frame while pages load), then hide it so the deck is what shows
 	if chromeId is not missing value then
 		try
-			run script chromePin with parameters {chromeId, leftB}
+			run script chromePin with parameters {chromeId, fullB}
 		end try
+		if not dashInChrome then
+			delay 0.6
+			repeat with app_ in (current application's NSRunningApplication's runningApplicationsWithBundleIdentifier:"com.google.Chrome") as list
+				app_'s hide()
+			end repeat
+		end if
 	end if
-	if not dashInChrome then
-		-- the dashboard sits at desktop level like wallpaper: it is never raised or activated
-		delay 0.8
-	end if
-	tell application "Terminal" to activate
 end run

@@ -56,7 +56,9 @@ else part="GOOD EVENING"; fi
 name=$(id -F 2>/dev/null | awk '{print toupper($1)}')
 type_out "  ${P}>>${R} ${W}${part}, ${name:-OPERATOR}.${R} ${G}ACCESS GRANTED.${R}"
 echo
+printf "\e[?7l"   # clip long fastfetch lines instead of wrapping them
 fastfetch --config "$HOME/.cyberdeck/fastfetch.jsonc" 2>/dev/null
+printf "\e[?7h"
 printf '\e[?25h'
 echo "  ${D}type ${C}deck help${D} for cyberdeck commands${R}"
 exec zsh -l

@@ -52,8 +52,8 @@ info_plist() {
     -c "Add :CFBundleDisplayName string $name" \
     -c "Add :CFBundlePackageType string APPL" \
     -c "Add :CFBundleInfoDictionaryVersion string 6.0" \
-    -c "Add :CFBundleShortVersionString string $VERSION" \
-    -c "Add :CFBundleVersion string $VERSION" \
+    -c "Add :CFBundleShortVersionString string ${PLIST_VERSION:-$VERSION}" \
+    -c "Add :CFBundleVersion string ${PLIST_VERSION:-$VERSION}" \
     -c "Add :LSMinimumSystemVersion string $MIN" \
     "$plist" >/dev/null
   local kv
@@ -79,7 +79,10 @@ mkdir -p "$SY/Contents/MacOS" "$SY/Contents/Resources"
 swift_universal "$SY/Contents/MacOS/CyberDeckSync" src/sync.swift -- -lsqlite3
 cp src/assets/CyberDeck.icns "$SY/Contents/Resources/AppIcon.icns"
 # LSUIElement only (no LSBackgroundOnly): its --ask window must be able to show.
-info_plist "$SY/Contents/Info.plist" CyberDeckSync com.cyberdeck.sync "CyberDeck Sync" \
+# Its own version, bumped only when sync.swift changes: Full Disk Access is tied to the signature, and
+# the Info.plist is part of it, so a new app version alone must not make everyone grant access again.
+SYNC_VERSION=1.0.0
+PLIST_VERSION=$SYNC_VERSION info_plist "$SY/Contents/Info.plist" CyberDeckSync com.cyberdeck.sync "CyberDeck Sync" \
   ":LSUIElement bool true" ":CFBundleIconFile string AppIcon"
 
 say "setwall"
@@ -110,7 +113,7 @@ info_plist "$APP/Contents/Info.plist" CyberDeck com.cyberdeck.app CyberDeck \
   ":LSApplicationCategoryType string public.app-category.utilities" \
   ":NSHighResolutionCapable bool true" \
   ":NSHumanReadableCopyright string MIT License, CyberDeck contributors" \
-  ":NSAppleEventsUsageDescription string CyberDeck arranges Terminal, Chrome and your wallpaper when it boots."
+  ":NSAppleEventsUsageDescription string CyberDeck sets your wallpaper and opens Chrome with your tabs when it boots."
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 # --- sign (inside out), verify, zip --------------------------------------------------------------

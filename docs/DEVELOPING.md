@@ -6,7 +6,7 @@
 build.sh              builds dist/CyberDeck-<version>.zip
 VERSION               app version; a newer bundled version re-runs setup
 src/app/*.swift       CyberDeck.app: setup wizard + installer + launcher (SwiftUI, macOS 13+)
-src/deckview.swift    DeckView.app: the borderless dashboard window (WebKit)
+src/deckview.swift    DeckView.app: the deck window (WebKit) and its terminal panes (forkpty)
 src/sync.swift        CyberDeckSync.app: Photos/Messages reader, the only thing with Full Disk Access
 src/setwall.swift     sets the wallpaper on every display
 src/deckd.swift       dashboard server (native, zero CPU when idle)
@@ -23,7 +23,11 @@ Installed layout: everything lands in `~/.cyberdeck`. There are three LaunchAgen
 
 `src/deckd.swift` is built into `Contents/Helpers/deckd`, and the installer points the `com.cyberdeck.server` LaunchAgent at `~/.cyberdeck/bin/deckd 7777`. It binds to 127.0.0.1 only and rejects any request whose `Host` header isn't `127.0.0.1` or `localhost`. Stats, network info and the radar come from native APIs (host_statistics, IOKit, SCDynamicStore, sysctl ARP, libproc). The only subprocess it starts is `ps` for the process list.
 
-The dashboard window (`src/deckview.swift`) sits at desktop-icon level + 1, so normal windows always stay above it. It pauses the page, and SIGSTOPs the animated tmux panes, whenever they're fully covered.
+The deck window (`src/deckview.swift`) sits at desktop-icon level + 1, so normal windows always stay above it. It loads `payload/web/deck.html`, which puts the dashboard (`index.html`) in an iframe on the left and four xterm.js terminals on the right.
+
+The panes run natively. DeckView starts each one with `forkpty` (`/bin/zsh -c …`) and streams output to the page through batched `evaluateJavaScript` calls, with backpressure. Keystrokes and resizes come back through a `deck` script-message handler, which accepts messages only from the deck page's own frame and origin. DeckView checks each half separately: when the dashboard half is covered it pauses the page, and when the terminal half is covered it SIGSTOPs btop, cmatrix and netwatch. The console is never paused. Panes that start while hidden stay stopped until they show.
+
+`DECK_SNAPSHOT=/tmp/deck.png DeckView.app/Contents/MacOS/DeckView 0 0 1512 944` renders the deck off screen, prints each pane's first lines, saves a picture and quits. Add `?gl=0` to the URL argument to test the DOM renderer instead of WebGL.
 
 ## Testing without touching your real setup
 

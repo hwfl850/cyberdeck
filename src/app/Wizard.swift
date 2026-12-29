@@ -308,7 +308,7 @@ struct WelcomeStep: View {
     }
 }
 
-/// A miniature of the screen layout: dashboard left, 4-pane tmux grid right.
+/// A miniature of the screen layout: dashboard left, the four terminal panes right.
 struct LayoutPreview: View {
     var body: some View {
         GeometryReader { g in

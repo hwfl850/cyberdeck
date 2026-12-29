@@ -124,7 +124,7 @@ struct InstallError: LocalizedError {
 
 enum Installer {
     static let labels = ["com.cyberdeck.server", "com.cyberdeck.sync", "com.cyberdeck.boot"]
-    static let obsolete = ["bin/friend_sync.py"]
+    static let obsolete = ["bin/friend_sync.py", "bin/deck_tmux.sh", "bin/profile_titles.py", "tmux.conf"]  // 1.1: no tmux
 
     static func install(_ o: InstallOptions, log: (String) -> Void = { _ in }) throws {
         let fm = FileManager.default
@@ -158,8 +158,8 @@ enum Installer {
         if Paths.bundle.resolvingSymlinksInPath().path != me.resolvingSymlinksInPath().path {
             try replaceApp(Paths.bundle, me)
         }
-        for rel in ["bin/boot_console.sh", "bin/boot_launch.sh", "bin/deck_tmux.sh", "bin/netwatch.py",
-                    "bin/make_wallpapers.py", "bin/profile_titles.py", "bin/deck_server.py", "bin/setwall",
+        for rel in ["bin/boot_console.sh", "bin/boot_launch.sh", "bin/netwatch.py",
+                    "bin/make_wallpapers.py", "bin/deck_server.py", "bin/setwall",
                     "bin/deckd", "uninstall.sh"] {
             let path = root.appendingPathComponent(rel).path
             if fm.fileExists(atPath: path) { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path) }

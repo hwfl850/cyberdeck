@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CYBERDECK</title>
+<link rel="stylesheet" href="/vendor/xterm.css">
+<style>
+  @font-face { font-family: "Deck"; src: local("JetBrainsMono Nerd Font Mono"), local("JetBrainsMonoNFM-Regular"), local("Menlo"); }
+  :root {
+    --bg: #05000d; --panel: rgba(14, 4, 30, .72); --line: rgba(0, 240, 255, .28);
+    --cyan: #00f0ff; --pink: #ff00c8; --green: #05ffa1; --yellow: #f9f871; --red: #ff2a6d;
+    --text: #d8f6ff; --dim: #7b6f9e; --split: 48%;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: "Deck", "JetBrains Mono", Menlo, monospace; overflow: hidden; }
+  html.asleep *, html.asleep *::before, html.asleep *::after { animation-play-state: paused !important; }
+
+  .deck { height: 100%; display: grid; grid-template-columns: var(--split) 1fr; }
+  #dash { border: 0; width: 100%; height: 100%; display: block; background: var(--bg); }
+
+  /* ---------- right half: the terminal grid ---------- */
+  .grid-side { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+  .grid-side::after { /* same CRT scanlines + vignette as the dashboard */
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 50;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px),
+                radial-gradient(ellipse at 30% 50%, transparent 55%, rgba(0,0,0,.6) 100%);
+  }
+  .floor { position: absolute; left: -50%; right: -50%; bottom: -10%; height: 45%; z-index: 0; opacity: .3; overflow: hidden;
+    transform: perspective(300px) rotateX(70deg); transform-origin: bottom; mask-image: linear-gradient(transparent, #000 60%); }
+  .floor i { position: absolute; left: 0; right: 0; top: -60px; height: calc(100% + 60px); will-change: transform;
+    background-image: linear-gradient(var(--pink) 2px, transparent 2px), linear-gradient(90deg, var(--pink) 2px, transparent 2px);
+    background-size: 60px 60px; animation: drive 1.2s linear infinite; }
+  @keyframes drive { to { transform: translateY(60px); } }
+
+  header { position: relative; z-index: 2; padding: 7px 12px 7px 22px; border-bottom: 1px solid var(--line); background: rgba(5,0,13,.6);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }
+  .node { font-size: 12px; letter-spacing: .3em; color: var(--dim); white-space: nowrap; }
+  .node b { color: #fff; font-weight: 800; text-shadow: 0 0 8px var(--cyan), 0 0 18px var(--pink); }
+  .node em { font-style: normal; color: var(--pink); }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .pill { font-size: 10.5px; padding: 3px 8px; border: 1px solid var(--line); background: rgba(0,0,0,.5); letter-spacing: .12em; white-space: nowrap; }
+  .pill b { color: var(--green); font-weight: 700; }
+  .pill.off b { color: var(--yellow); }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); margin-right: 6px; animation: blink 1.4s infinite; }
+  .off .dot { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); animation: none; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  main { position: relative; z-index: 2; flex: 1; min-height: 0; display: grid; gap: 0;
+    grid-template-areas: "btop matrix" "btop netwatch" "console console"; }
+  main.narrow { grid-template-areas: "btop btop" "console matrix" "console netwatch"; }
+  .panel { position: relative; background: var(--panel); border: 1px solid var(--line); margin: 0 -1px -1px 0; padding: 9px 12px; min-height: 0; min-width: 0; overflow: hidden;
+    display: flex; flex-direction: column;
+    backdrop-filter: blur(6px); box-shadow: inset 0 0 30px rgba(0, 240, 255, .05), 0 0 18px rgba(255, 0, 200, .08); }
+  .panel::before, .panel::after { content: ""; position: absolute; width: 14px; height: 14px; border: 2px solid var(--cyan); pointer-events: none; }
+  .panel::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+  .panel::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+  .panel h2 { font-size: 11px; letter-spacing: .25em; color: var(--cyan); margin-bottom: 7px; display: flex; justify-content: space-between; flex-shrink: 0; font-weight: 700; }
+  .panel h2 span { color: var(--dim); letter-spacing: .15em; font-weight: 400; }
+  .pink h2 { color: var(--pink); } .pink::before, .pink::after { border-color: var(--pink); }
+  .panel.focus { border-color: rgba(255, 0, 200, .55); box-shadow: inset 0 0 30px rgba(255, 0, 200, .08), 0 0 22px rgba(255, 0, 200, .25); }
+  .term { flex: 1; min-height: 0; position: relative; }
+  .term .xterm { height: 100%; }
+  .term .xterm-viewport { background: transparent !important; scrollbar-width: none; }
+  .term .xterm-viewport::-webkit-scrollbar { display: none; }
+  .a-btop { grid-area: btop } .a-matrix { grid-area: matrix } .a-netwatch { grid-area: netwatch } .a-console { grid-area: console }
+  .notice { color: var(--dim); font-size: 12px; line-height: 1.6; padding: 4px 2px; }
+
+  /* ---------- the seam: a data bus joining the two halves ---------- */
+  .bus { position: fixed; top: 0; bottom: 0; left: var(--split); width: 0; z-index: 60; pointer-events: none; }
+  .bus::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px;
+    background: linear-gradient(var(--cyan), var(--pink) 50%, var(--cyan));
+    box-shadow: 0 0 6px var(--cyan), 0 0 16px rgba(255, 0, 200, .6); opacity: .85; }
+  .bus i { position: absolute; left: -2px; width: 4px; height: 46px; border-radius: 2px; will-change: transform;
+    background: linear-gradient(transparent, #fff 45%, var(--cyan) 60%, transparent);
+    box-shadow: 0 0 10px var(--cyan), 0 0 20px var(--pink); animation: flow 3.6s linear infinite; }
+  .bus i:nth-child(2) { animation-duration: 5.2s; animation-delay: -2.1s; animation-direction: reverse;
+    background: linear-gradient(transparent, #fff 45%, var(--pink) 60%, transparent); }
+  .bus i:nth-child(3) { animation-duration: 7.4s; animation-delay: -4.6s; }
+  @keyframes flow { from { transform: translateY(-60px); } to { transform: translateY(100vh); } }
+  .bus b { position: absolute; left: -5px; width: 10px; height: 10px; border: 2px solid var(--cyan); background: var(--bg);
+    transform: rotate(45deg); box-shadow: 0 0 10px var(--cyan); }
+  .bus b.p { border-color: var(--pink); box-shadow: 0 0 10px var(--pink); }
+</style>
+</head>
+<body>
+<div class="deck">
+  <iframe id="dash" src="/" title="dashboard"></iframe>
+  <section class="grid-side">
+    <div class="floor"><i></i></div>
+    <header id="head">
+      <div class="node"><em>◂◂</em> <b>NODE-02</b> // TERMINAL GRID</div>
+      <div class="pills">
+        <span class="pill" id="link"><span class="dot"></span>LINK <b>DECK</b></span>
+        <span class="pill" id="state">PANES <b>LIVE</b></span>
+        <span class="pill">SHELL <b>ZSH</b></span>
+      </div>
+    </header>
+    <main id="grid">
+      <section class="panel a-btop"><h2>SYS // BTOP <span>process monitor</span></h2><div class="term" data-pane="btop"></div></section>
+      <section class="panel pink a-matrix"><h2>MATRIX <span>rain</span></h2><div class="term" data-pane="matrix"></div></section>
+      <section class="panel a-netwatch"><h2>NETWATCH <span>uplink</span></h2><div class="term" data-pane="netwatch"></div></section>
+      <section class="panel pink a-console"><h2>CONSOLE <span>click to type</span></h2><div class="term" data-pane="console"></div></section>
+    </main>
+  </section>
+</div>
+<div class="bus" id="bus"><i></i><i></i><i></i></div>
+
+<script src="/vendor/xterm.js"></script>
+<script src="/vendor/addon-fit.js"></script>
+<script src="/vendor/addon-webgl.js"></script>
+<script>
+"use strict";
+const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.deck;
+const post = (msg) => native && native.postMessage(msg);
+const FONT = '"JetBrainsMono Nerd Font Mono", "JetBrains Mono", Menlo, monospace';
+const SIZE = 12;
+const theme = { // the Cyberpunk Terminal profile
+  background: "#00000000", foreground: "#e0f7ff", cursor: "#ff00c8", cursorAccent: "#0a0014",
+  selectionBackground: "#5a1a8c",
+  black: "#120a1f", red: "#ff2a6d", green: "#05ffa1", yellow: "#f9f871", blue: "#3d7bff", magenta: "#ff00c8", cyan: "#00f0ff", white: "#d1d1e0",
+  brightBlack: "#6a5a8a", brightRed: "#ff5c8a", brightGreen: "#5dffc0", brightYellow: "#fffb96", brightBlue: "#7aa2ff",
+  brightMagenta: "#ff66e0", brightCyan: "#7af8ff", brightWhite: "#ffffff",
+};
+const panes = {}; window.deckPanes = panes;
+
+/* ---------- layout: btop gets exactly the 80+ columns it needs, the side column the rest ---------- */
+function cell() {
+  const c = document.createElement("canvas").getContext("2d");
+  c.font = `${SIZE}px ${FONT}`;
+  return { w: c.measureText("W").width, h: Math.ceil(SIZE * 1.2) };
+}
+function layout() {
+  const grid = document.getElementById("grid");
+  const { w, h } = cell();
+  const pad = 26;                                   // panel padding + borders
+  const width = grid.clientWidth, height = grid.clientHeight;
+  const btopW = Math.ceil(82 * w + pad);
+  const side = width - btopW;
+  const topH = Math.max(Math.round(height * 0.48), 25 * h + 44);
+  if (side / w >= 24) {
+    grid.classList.remove("narrow");
+    grid.style.gridTemplateColumns = `${btopW}px 1fr`;
+    grid.style.gridTemplateRows = `${Math.round(topH * 0.4)}px ${topH - Math.round(topH * 0.4)}px 1fr`;
+  } else {
+    grid.classList.add("narrow");
+    grid.style.gridTemplateColumns = `1fr ${Math.max(200, Math.round(width * 0.34))}px`;
+    grid.style.gridTemplateRows = `${topH}px 2fr 3fr`;
+  }
+}
+
+/* ---------- panes ---------- */
+function makePane(el) {
+  const id = el.dataset.pane;
+  const live = id === "console";
+  const term = new Terminal({
+    fontFamily: FONT, fontSize: SIZE, lineHeight: 1, allowTransparency: true, theme,
+    cursorBlink: live, cursorStyle: live ? "bar" : "underline", cursorInactiveStyle: live ? "outline" : "none",
+    scrollback: live ? 5000 : 0, macOptionIsMeta: true, drawBoldTextInBrightColors: true,
+  });
+  const fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term.open(el);
+  if (!/[?&]gl=0/.test(location.search)) try {
+    const gl = new WebglAddon.WebglAddon();
+    gl.onContextLoss(() => gl.dispose());           // falls back to the DOM renderer
+    term.loadAddon(gl);
+  } catch (e) { /* no WebGL: the DOM renderer is fine */ }
+  term.onData((data) => post({ op: "input", id, data }));
+  term.onBinary((data) => post({ op: "input", id, data }));
+  term.onResize(({ cols, rows }) => post({ op: "resize", id, cols, rows }));
+  const panel = el.closest(".panel");
+  term.textarea && term.textarea.addEventListener("focus", () => panel.classList.add("focus"));
+  term.textarea && term.textarea.addEventListener("blur", () => panel.classList.remove("focus"));
+  panes[id] = { term, fit };
+  fit.fit();
+  post({ op: "open", id, cols: term.cols, rows: term.rows });
+}
+
+const bytes = (b64) => { const s = atob(b64); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+window.deckTerm = { write(id, b64) { const p = panes[id]; if (p) p.term.write(bytes(b64)); } };
+
+function refit() { layout(); for (const p of Object.values(panes)) { try { p.fit.fit(); } catch (e) {} } }
+
+/* ---------- line the header up with the dashboard's, and draw the bus's junctions ---------- */
+const frame = document.getElementById("dash");
+function alignToDash() {
+  try {
+    const head = frame.contentDocument.querySelector("header");
+    if (head) document.getElementById("head").style.height = head.getBoundingClientRect().height + "px";
+  } catch (e) {}
+  const bus = document.getElementById("bus");
+  bus.querySelectorAll("b").forEach((b) => b.remove());
+  document.querySelectorAll("#head, .panel").forEach((el, i) => {
+    const r = el.getBoundingClientRect();
+    if (r.left > window.innerWidth * 0.6) return;    // only things touching the seam
+    const b = document.createElement("b");
+    if (i % 2) b.className = "p";
+    b.style.top = Math.round(r.bottom - 5) + "px";
+    bus.appendChild(b);
+  });
+  refit();
+}
+
+/* ---------- power: DeckView says which half can be seen ---------- */
+let dashLive = true, termLive = true;
+function pushDash() { try { const w = frame.contentWindow; w.deckSetLive && w.deckSetLive(dashLive); } catch (e) {} }
+window.deckSetLive = (dash, term) => {
+  dashLive = !!dash; termLive = term === undefined ? !!dash : !!term;
+  pushDash();
+  document.documentElement.classList.toggle("asleep", !termLive);
+  const state = document.getElementById("state");
+  state.classList.toggle("off", !termLive);
+  state.innerHTML = termLive ? "PANES <b>LIVE</b>" : "PANES <b>FROZEN</b>";
+};
+frame.addEventListener("load", () => { pushDash(); alignToDash(); });
+
+async function boot() {
+  try { await document.fonts.load(`${SIZE}px "JetBrainsMono Nerd Font Mono"`); } catch (e) {}
+  layout();
+  if (!native) {
+    document.querySelectorAll(".term").forEach((el) => { el.innerHTML = '<p class="notice">The terminal panes run inside the CyberDeck window.</p>'; });
+    return;
+  }
+  document.querySelectorAll(".term").forEach(makePane);
+  new ResizeObserver(() => refit()).observe(document.getElementById("grid"));
+  alignToDash();
+}
+boot();
+</script>
+</body>
+</html>

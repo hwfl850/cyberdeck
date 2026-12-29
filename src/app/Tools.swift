@@ -22,7 +22,6 @@ enum Tools {
     static let all: [Tool] = [
         Tool(id: "brew", name: "Homebrew", role: "installs everything below",
              breaks: "nothing can be installed", kind: .homebrew),
-        Tool(id: "tmux", name: "tmux", role: "terminal grid", breaks: "the terminal grid", kind: .formula("tmux")),
         Tool(id: "btop", name: "btop", role: "system monitor pane", breaks: "the system pane", kind: .formula("btop")),
         Tool(id: "cmatrix", name: "cmatrix", role: "matrix rain pane", breaks: "the matrix pane", kind: .formula("cmatrix")),
         Tool(id: "fastfetch", name: "fastfetch", role: "rig summary", breaks: "the rig summary", kind: .formula("fastfetch")),

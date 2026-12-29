@@ -6,10 +6,12 @@ Log in to your Mac and get a neon terminal console, a live dashboard and a cyber
 
 ## What you get
 
-- **A login sequence.** When you log in, CyberDeck sets a neon wallpaper, puts a borderless dashboard on the left half of the screen and a Terminal on the right running a tmux console (btop, cmatrix, fastfetch, a network monitor).
-- **The dashboard.** It sits at desktop level like a live wallpaper, so it's always behind your other windows and never pops in front. Clock, system stats, network, quick links and, if you want it, a "memory bank" of photos of one person plus their unread iMessages. It's served from `127.0.0.1:7777` and never leaves your Mac.
+- **A login sequence.** When you log in, CyberDeck sets a neon wallpaper and opens the deck: one borderless window across the screen with the dashboard on the left and four live terminal panes on the right (btop, cmatrix, a network monitor and a console you can type in), joined by one neon frame.
+- **It stays in the background.** The deck sits at desktop level like a live wallpaper, so it's always behind your other windows and never pops in front. You can still click the console and type in it while other windows sit on top.
+- **The dashboard.** Clock, system stats, network, quick links and, if you want it, a "memory bank" of photos of one person plus their unread iMessages. It's served from `127.0.0.1:7777` and never leaves your Mac.
+- **No Terminal juggling.** The deck runs its panes itself on pseudo-terminals and draws them with [xterm.js](https://xtermjs.org). There's no tmux and no Terminal window to manage. In the deck, **⌘R** reloads it (the panes keep running) and **⌘Q** quits it.
 - **A shell theme.** A two-line neon zsh prompt, a Cyberpunk Terminal profile and the `deck` command.
-- **Optional extras.** A spoken greeting, and Chrome tabs opened behind the dashboard (Chrome isn't required).
+- **Optional extras.** A spoken greeting, and Chrome opened with your tabs, hidden until you click it in the Dock (Chrome isn't required).
 
 ## Install
 
@@ -24,7 +26,7 @@ You can run it from Downloads. Setup copies everything to `~/.cyberdeck`, includ
 The setup window walks you through five steps:
 
 1. **Welcome.** What's about to happen.
-2. **Tools.** Checks Homebrew, tmux, btop, cmatrix, fastfetch, figlet, lolcat and the JetBrainsMono Nerd Font. The list updates live. **Install missing** opens Terminal with the exact `brew` commands. You can continue without them, but the console will be missing those panes.
+2. **Tools.** Checks Homebrew, btop, cmatrix, fastfetch, figlet, lolcat and the JetBrainsMono Nerd Font. The list updates live. **Install missing** opens Terminal with the exact `brew` commands. You can continue without them, but the deck will be missing those panes.
 3. **Personalise.** An optional first name for the memory-bank/comms widget, a voice greeting toggle and a start-at-login toggle. Clicking **Install** installs, and running it again is safe.
 4. **Permission.** Shown only if you entered a name. Reading Photos and Messages needs Full Disk Access, and macOS doesn't offer a yes/no prompt for it. **Grant access** opens a small CyberDeck Sync window and the right Settings pane: drag the icon into the list (or switch it on). The window closes itself once access works.
 5. **Done.** Press **Launch CyberDeck** to see it.
@@ -55,7 +57,7 @@ voice=on                 spoken greeting
 autoboot=on              run at login
 friend=Alex              first name for the memory-bank/comms widget (blank = off)
 chrome=off               never open Chrome
-dash=chrome              show the dashboard as a Chrome tab instead of its own window
+dash=chrome              also open the dashboard as Chrome's first tab, and leave Chrome showing
 tabs=https://github.com,https://news.ycombinator.com   Chrome tabs to open
 ```
 
@@ -68,10 +70,10 @@ tabs=https://github.com,https://news.ycombinator.com   Chrome tabs to open
 
 ## Battery notes
 
-- The dashboard pauses all of its timers and animations when its window is covered, the screen sleeps or the Mac locks.
+- The deck checks each half separately. The dashboard pauses all of its timers and animations when its half is covered, the screen sleeps or the Mac locks.
 - CyberDeck Sync checks Messages with one cheap `stat` every 15 s and re-reads only when something changed. It rescans Photos every 30 minutes.
 - The login sequence runs once per login, and only while `autoboot=on`. `deck off` disables it.
-- The console's btop, cmatrix and network monitor are frozen (SIGSTOP) whenever the Terminal window is fully covered, and resume when you can see it again. The main shell pane is never touched.
+- btop, cmatrix and the network monitor are frozen (SIGSTOP) whenever the terminal half is fully covered, and resume when you can see it again. Hidden panes aren't drawn either. The console is never frozen.
 - The dashboard server is a small native binary (`deckd`). It reads system stats directly and uses no CPU between requests.
 
 ## Uninstall
@@ -95,3 +97,5 @@ This builds universal (Apple Silicon + Intel) binaries, ad-hoc signs everything 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+The deck bundles [xterm.js](https://github.com/xtermjs/xterm.js) with its fit and WebGL add-ons (MIT, © The xterm.js authors). Their license is in `payload/web/vendor/LICENSE.xterm.txt`.

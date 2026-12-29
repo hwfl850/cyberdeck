@@ -11,8 +11,8 @@ for a in com.cyberdeck.boot com.cyberdeck.server com.cyberdeck.sync; do
   rm -f "$HOME/Library/LaunchAgents/$a.plist"
 done
 
-# 2. running pieces + helper apps
-pkill -f 'DeckView.app/Contents/MacOS/DeckView' 2>/dev/null
+# 2. running pieces + helper apps (the deck itself last, if this runs in its console: see the end)
+[[ -z $CYBERDECK_PANE ]] && pkill -f 'DeckView.app/Contents/MacOS/DeckView' 2>/dev/null
 pkill -f 'CyberDeckSync.app/Contents/MacOS/CyberDeckSync' 2>/dev/null
 rm -rf "$root/DeckView.app" "$root/CyberDeckSync.app" "$root/CyberDeck.app"
 
@@ -44,11 +44,13 @@ echo "Done. One manual step: open System Settings > Privacy & Security > Full Di
 echo "and remove \"CyberDeck Sync\" from the list (select it, then click -), if it is still there."
 echo
 echo "Your settings and scripts remain in ~/.cyberdeck (delete them with: rm -rf ~/.cyberdeck)."
-echo "Homebrew tools (tmux, btop, cmatrix, fastfetch, figlet, lolcat) and the font were left installed."
+echo "Homebrew tools (btop, cmatrix, fastfetch, figlet, lolcat) and the font were left installed."
 
-# Last: the terminal grid. When this runs inside it (deck uninstall), killing tmux would cut this script off.
-if [[ -n $TMUX ]]; then
-  echo "Close the CYBERDECK terminal window to finish."
-else
-  for p in /usr/local/bin /opt/homebrew/bin; do [[ -x $p/tmux ]] && "$p/tmux" -L cyberdeck kill-server 2>/dev/null; done
+# The tmux grid that versions before 1.1 used, if one is still around.
+[[ -z $TMUX ]] && for p in /usr/local/bin /opt/homebrew/bin; do [[ -x $p/tmux ]] && "$p/tmux" -L cyberdeck kill-server 2>/dev/null; done
+# Last: the deck. When this runs in its console (deck uninstall), closing the deck ends this script too.
+if [[ -n $CYBERDECK_PANE ]]; then
+  echo "Closing the deck..."
+  sleep 2
+  pkill -f 'DeckView.app/Contents/MacOS/DeckView' 2>/dev/null
 fi
