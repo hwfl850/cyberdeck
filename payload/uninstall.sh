@@ -1,0 +1,54 @@
+#!/bin/zsh
+# Removes CYBERDECK: login items, background services, helper apps, private cache and the shell hook,
+# then restores the wallpaper and Terminal profile you had before installing.
+root="$HOME/.cyberdeck"
+uid=$(id -u)
+echo "Removing CYBERDECK..."
+
+# 1. background services (login sequence, dashboard server, photo/messages sync)
+for a in com.cyberdeck.boot com.cyberdeck.server com.cyberdeck.sync; do
+  launchctl bootout "gui/$uid/$a" 2>/dev/null
+  rm -f "$HOME/Library/LaunchAgents/$a.plist"
+done
+
+# 2. running pieces + helper apps
+pkill -f 'DeckView.app/Contents/MacOS/DeckView' 2>/dev/null
+pkill -f 'CyberDeckSync.app/Contents/MacOS/CyberDeckSync' 2>/dev/null
+rm -rf "$root/DeckView.app" "$root/CyberDeckSync.app" "$root/CyberDeck.app"
+
+# 3. private cache (photo copies + message previews) and the shell hook
+rm -rf "$root/cache"
+[[ -f "$HOME/.zshrc" ]] && perl -0pi -e 's/\n?# >>> CYBERDECK >>>.*?# <<< CYBERDECK <<<\n//s' "$HOME/.zshrc"
+
+# 4. restore the desktop picture(s) saved at install time (one line per display)
+prev="$root/state/prev_wallpaper"
+if [[ -s $prev ]]; then
+  i=0
+  while IFS= read -r pic; do
+    (( i++ ))
+    [[ -f $pic ]] || continue
+    osascript -e "tell application \"System Events\" to set picture of desktop $i to POSIX file \"$pic\"" >/dev/null 2>&1 ||
+      osascript -e "tell application \"System Events\" to tell every desktop to set picture to POSIX file \"$pic\"" >/dev/null 2>&1
+  done < "$prev"
+fi
+rm -f "$root/state/installed"
+
+# 5. Terminal back to its stock profile
+defaults write com.apple.Terminal "Default Window Settings" -string Basic
+defaults write com.apple.Terminal "Startup Window Settings" -string Basic
+
+# 6. Full Disk Access entry (macOS usually only lets you remove it by hand)
+tccutil reset SystemPolicyAllFiles com.cyberdeck.sync >/dev/null 2>&1
+echo
+echo "Done. One manual step: open System Settings > Privacy & Security > Full Disk Access"
+echo "and remove \"CyberDeck Sync\" from the list (select it, then click -), if it is still there."
+echo
+echo "Your settings and scripts remain in ~/.cyberdeck (delete them with: rm -rf ~/.cyberdeck)."
+echo "Homebrew tools (tmux, btop, cmatrix, fastfetch, figlet, lolcat) and the font were left installed."
+
+# Last: the terminal grid. When this runs inside it (deck uninstall), killing tmux would cut this script off.
+if [[ -n $TMUX ]]; then
+  echo "Close the CYBERDECK terminal window to finish."
+else
+  for p in /usr/local/bin /opt/homebrew/bin; do [[ -x $p/tmux ]] && "$p/tmux" -L cyberdeck kill-server 2>/dev/null; done
+fi
