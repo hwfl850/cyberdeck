@@ -585,7 +585,13 @@ function fitImg(slide) { // size the <img> to its "contain" box so face coords m
 addEventListener("resize", () => document.querySelectorAll(".photo .slide").forEach(fitImg));
 function showPhoto() {
   if (!photos.length) return;
-  if (pIdx >= order.length) { order = photos.map((_, i) => i).sort(() => Math.random() - .5); pIdx = 0; }
+  if (pIdx >= order.length) { // fresh, even shuffle each pass (sort(random) kept the newest near the front)
+    const last = order[order.length - 1];
+    order = photos.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [order[i], order[j]] = [order[j], order[i]]; }
+    if (order.length > 1 && order[0] === last) [order[0], order[1]] = [order[1], order[0]]; // no repeat across passes
+    pIdx = 0;
+  }
   const p = photos[order[pIdx++]], back = front === "ph-a" ? "ph-b" : "ph-a", slide = $(back), img = slide.querySelector("img");
   const src = "/photos/" + encodeURIComponent(p.file);
   img.onload = () => {

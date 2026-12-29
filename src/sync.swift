@@ -12,7 +12,7 @@
 //          yes/no prompt for it), and closes itself once access works.
 //
 // Power: Messages is re-queried only when chat.db actually changed (checked every 15 s with a
-// stat call), and Photos every 30 minutes.
+// stat call), and Photos every 5 minutes (one query; only new photos get converted).
 
 import AppKit
 import Foundation
@@ -25,8 +25,8 @@ let photoDir = cache.appendingPathComponent("photos")
 let library = home.appendingPathComponent("Pictures/Photos Library.photoslibrary")
 let chatDB = home.appendingPathComponent("Library/Messages/chat.db")
 let appleEpoch = 978_307_200.0  // 2001-01-01 in unix time
-let msgInterval: TimeInterval = 15, photoInterval: TimeInterval = 1800
-let maxPhotos = 80
+let msgInterval: TimeInterval = 15, photoInterval: TimeInterval = 300
+let maxPhotos = 500
 
 // MARK: - SQLite (read-only)
 
@@ -151,17 +151,19 @@ func focus(_ faces: [(Double, Double, Double)]) -> (Double, Double, Double) {
 
 func syncPhotos(_ name: String) throws -> [Photo] {
     let db = try DB(library.appendingPathComponent("database/Photos.sqlite"))
-    guard let person = try db.rows(
-        "SELECT Z_PK FROM ZPERSON WHERE ZDISPLAYNAME = ? OR ZFULLNAME LIKE ? ORDER BY ZFACECOUNT DESC LIMIT 1",
-        [name, "\(name)%"]).first?.first?.int else { return [] }
+    // Every People entry with this name: Photos sometimes splits or re-creates a person while merging.
+    let people = try db.rows("SELECT Z_PK FROM ZPERSON WHERE ZDISPLAYNAME = ? OR ZFULLNAME LIKE ?", [name, "\(name)%"])
+        .compactMap { $0.first?.int }
+    guard !people.isEmpty else { return [] }
+    let who = Array(repeating: "?", count: people.count).joined(separator: ",")
     let assets = try db.rows(
         """
         SELECT a.ZUUID, a.ZDIRECTORY, a.ZFILENAME, a.ZDATECREATED
         FROM ZDETECTEDFACE f JOIN ZASSET a ON a.Z_PK = f.ZASSETFORFACE
-        WHERE f.ZPERSONFORFACE = ? AND a.ZTRASHEDSTATE = 0 AND a.ZHIDDEN = 0 AND a.ZKIND = 0
+        WHERE f.ZPERSONFORFACE IN (\(who)) AND a.ZTRASHEDSTATE = 0 AND a.ZHIDDEN = 0 AND a.ZKIND = 0
           AND a.ZKINDSUBTYPE != 10 AND COALESCE(a.ZISDETECTEDSCREENSHOT, 0) = 0
         GROUP BY a.Z_PK ORDER BY a.ZDATECREATED DESC LIMIT ?
-        """, [person, maxPhotos])
+        """, people.map { $0 as Any } + [maxPhotos])
     let uuids = assets.compactMap { $0[0].text }
     var faces: [String: [(Double, Double, Double)]] = [:]
     if !uuids.isEmpty {

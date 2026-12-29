@@ -71,7 +71,7 @@ tabs=https://github.com,https://news.ycombinator.com   Chrome tabs to open
 ## Battery notes
 
 - The deck checks each half separately. The dashboard pauses all of its timers and animations when its half is covered, the screen sleeps or the Mac locks.
-- CyberDeck Sync checks Messages with one cheap `stat` every 15 s and re-reads only when something changed. It rescans Photos every 30 minutes.
+- CyberDeck Sync checks Messages with one cheap `stat` every 15 s and re-reads only when something changed. It rescans Photos every 5 minutes (one quick query; only new photos are copied), keeping up to 500 photos of the person.
 - The login sequence runs once per login, and only while `autoboot=on`. `deck off` disables it.
 - btop, cmatrix and the network monitor are frozen (SIGSTOP) whenever the terminal half is fully covered, and resume when you can see it again. Hidden panes aren't drawn either. The console is never frozen.
 - The dashboard server is a small native binary (`deckd`). It reads system stats directly and uses no CPU between requests.

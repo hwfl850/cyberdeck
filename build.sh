@@ -81,7 +81,7 @@ cp src/assets/CyberDeck.icns "$SY/Contents/Resources/AppIcon.icns"
 # LSUIElement only (no LSBackgroundOnly): its --ask window must be able to show.
 # Its own version, bumped only when sync.swift changes: Full Disk Access is tied to the signature, and
 # the Info.plist is part of it, so a new app version alone must not make everyone grant access again.
-SYNC_VERSION=1.0.0
+SYNC_VERSION=1.1.0
 PLIST_VERSION=$SYNC_VERSION info_plist "$SY/Contents/Info.plist" CyberDeckSync com.cyberdeck.sync "CyberDeck Sync" \
   ":LSUIElement bool true" ":CFBundleIconFile string AppIcon"
 
